@@ -4,6 +4,7 @@ import unittest
 
 from mini_redis.structures.doubly_linked_list import DoublyLinkedList
 from mini_redis.structures.dynamic_array import DynamicArray
+from mini_redis.structures.hash_map import HashMap, hash_string
 
 
 class DoublyLinkedListTest(unittest.TestCase):
@@ -47,6 +48,56 @@ class DoublyLinkedListTest(unittest.TestCase):
         self.items.remove_node(node)
         with self.assertRaises(ValueError):
             self.items.remove_node(node)
+
+
+class HashMapTest(unittest.TestCase):
+    def setUp(self):
+        self.map = HashMap()
+
+    def test_put_get_remove(self):
+        self.map.put("a", 1)
+        self.map.put("a", 2)  # 덮어쓰기
+        self.assertEqual(self.map.get("a"), 2)
+        self.assertEqual(self.map.size(), 1)
+        self.assertTrue(self.map.remove("a"))
+        self.assertFalse(self.map.remove("a"))
+        self.assertFalse(self.map.contains("a"))
+        self.assertIsNone(self.map.get("a"))
+
+    def test_resize_when_load_factor_exceeds_075(self):
+        for i in range(6):  # 6 / 8 = 0.75, 초과가 아니므로 그대로
+            self.map.put("key{}".format(i), i)
+        self.assertEqual(self.map.capacity(), 8)
+        self.map.put("key6", 6)  # 7 / 8 = 0.875, 초과
+        self.assertEqual(self.map.capacity(), 16)
+        for i in range(7):  # 재해싱 이후에도 모두 조회된다
+            self.assertEqual(self.map.get("key{}".format(i)), i)
+
+    def test_colliding_keys_share_a_bucket(self):
+        # 8로 나눈 나머지가 같은 키 4개를 골라 한 버킷에 몰아넣는다.
+        colliding = []
+        i = 0
+        while len(colliding) < 4:
+            key = "k{}".format(i)
+            if hash_string(key) % 8 == 0:
+                colliding.append(key)
+            i += 1
+        for key in colliding:
+            self.map.put(key, key.upper())
+        self.assertEqual(self.map.capacity(), 8)
+        self.assertTrue(self.map.remove(colliding[1]))
+        self.assertFalse(self.map.contains(colliding[1]))
+        for key in (colliding[0], colliding[2], colliding[3]):
+            self.assertEqual(self.map.get(key), key.upper())
+
+    def test_many_keys(self):
+        for i in range(2000):
+            self.map.put("키{}".format(i), i)
+        self.assertEqual(self.map.size(), 2000)
+        self.assertEqual(sorted(self.map.keys()), sorted("키{}".format(i) for i in range(2000)))
+
+    def test_hash_depends_on_order(self):
+        self.assertNotEqual(hash_string("ab"), hash_string("ba"))
 
 
 class DynamicArrayTest(unittest.TestCase):
