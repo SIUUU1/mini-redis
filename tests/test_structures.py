@@ -2,7 +2,51 @@
 
 import unittest
 
+from mini_redis.structures.doubly_linked_list import DoublyLinkedList
 from mini_redis.structures.dynamic_array import DynamicArray
+
+
+class DoublyLinkedListTest(unittest.TestCase):
+    def setUp(self):
+        self.items = DoublyLinkedList()
+
+    def test_insert_and_remove_both_ends(self):
+        self.items.insert_back("B")
+        self.items.insert_back("C")
+        self.items.insert_front("A")
+        self.assertEqual(list(self.items), ["A", "B", "C"])
+        self.assertEqual(self.items.remove_front(), "A")
+        self.assertEqual(self.items.remove_back(), "C")
+        self.assertEqual(list(self.items), ["B"])
+
+    def test_remove_node_in_middle(self):
+        self.items.insert_back("A")
+        middle = self.items.insert_back("B")
+        self.items.insert_back("C")
+        self.items.remove_node(middle)
+        self.assertEqual(list(self.items), ["A", "C"])
+        self.assertEqual(len(self.items), 2)
+
+    def test_move_to_front(self):
+        self.items.insert_back("A")
+        self.items.insert_back("B")
+        last = self.items.insert_back("C")
+        self.items.move_to_front(last)
+        self.assertEqual(list(self.items), ["C", "A", "B"])
+        self.items.move_to_front(last)  # 이미 맨 앞이어도 그대로 유지
+        self.assertEqual(list(self.items), ["C", "A", "B"])
+        self.assertEqual(self.items.back(), "B")
+
+    def test_empty_list(self):
+        self.assertIsNone(self.items.remove_front())
+        self.assertIsNone(self.items.remove_back())
+        self.assertIsNone(self.items.back())
+
+    def test_removing_twice_is_rejected(self):
+        node = self.items.insert_back("A")
+        self.items.remove_node(node)
+        with self.assertRaises(ValueError):
+            self.items.remove_node(node)
 
 
 class DynamicArrayTest(unittest.TestCase):
