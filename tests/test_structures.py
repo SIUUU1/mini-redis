@@ -3,6 +3,7 @@
 import random
 import unittest
 
+from mini_redis.structures.binary_tree import BinaryTree
 from mini_redis.structures.doubly_linked_list import DoublyLinkedList
 from mini_redis.structures.dynamic_array import DynamicArray
 from mini_redis.structures.hash_map import HashMap, hash_string
@@ -166,6 +167,25 @@ class DynamicArrayTest(unittest.TestCase):
         for index in (-1, 0):
             with self.assertRaises(IndexError):
                 array.get(index)
+
+
+class BinaryTreeTest(unittest.TestCase):
+    def test_traversals(self):
+        #        1
+        #      2   3
+        #     4 5 6
+        tree = BinaryTree.from_level_order([1, 2, 3, 4, 5, 6])
+        self.assertEqual(list(tree.preorder()), [1, 2, 4, 5, 3, 6])
+        self.assertEqual(list(tree.inorder()), [4, 2, 5, 1, 6, 3])
+        self.assertEqual(list(tree.postorder()), [4, 5, 2, 6, 3, 1])
+        self.assertEqual(list(tree.level_order()), [1, 2, 3, 4, 5, 6])
+
+    def test_empty_tree(self):
+        tree = BinaryTree()
+        self.assertEqual(list(tree.preorder()), [])
+        self.assertEqual(list(tree.inorder()), [])
+        self.assertEqual(list(tree.postorder()), [])
+        self.assertEqual(list(tree.level_order()), [])
 
 
 if __name__ == "__main__":
