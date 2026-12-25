@@ -54,6 +54,8 @@ class CommandExecutor:
         self._commands.put("KEYS", Command(self._keys, 0))
         self._commands.put("CONFIG", Command(self._config, 3))
         self._commands.put("INFO", Command(self._info, 1))
+        self._commands.put("EXPIRE", Command(self._expire, 2))
+        self._commands.put("TTL", Command(self._ttl, 1))
 
     def execute(self, line):
         """한 줄을 실행한다. 빈 줄이면 빈 문자열을 반환한다."""
@@ -120,3 +122,9 @@ class CommandExecutor:
         return "used_memory:{}\nmaxmemory:{}\nevicted_keys:{}".format(
             *self._store.memory_info()
         )
+
+    def _expire(self, key, seconds):
+        return format_integer(1 if self._store.expire(key, parse_int(seconds)) else 0)
+
+    def _ttl(self, key):
+        return format_integer(self._store.ttl(key))
