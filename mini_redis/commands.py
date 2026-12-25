@@ -1,9 +1,11 @@
 """명령어를 실행하고 결과를 Redis 스타일 문자열로 만든다."""
 
-from .parser import UnbalancedQuotesError, tokenize
-from .store import Store
+from .parser import NotAnIntegerError, UnbalancedQuotesError, parse_int, tokenize
+from .store import OutOfMemoryError, Store
 from .structures.hash_map import HashMap
 
+ERR_NOT_INTEGER = "(error) ERR value is not an integer or out of range"
+ERR_OOM = "(error) OOM command not allowed when used_memory > 'maxmemory'"
 ERR_QUOTES = "(error) ERR Protocol error: unbalanced quotes in request"
 
 
@@ -50,6 +52,8 @@ class CommandExecutor:
         self._commands.put("EXISTS", Command(self._exists, 1))
         self._commands.put("DBSIZE", Command(self._dbsize, 0))
         self._commands.put("KEYS", Command(self._keys, 0))
+        self._commands.put("CONFIG", Command(self._config, 3))
+        self._commands.put("INFO", Command(self._info, 1))
 
     def execute(self, line):
         """한 줄을 실행한다. 빈 줄이면 빈 문자열을 반환한다."""
@@ -66,7 +70,12 @@ class CommandExecutor:
             return err_unknown_command(name)
         if len(tokens) != command.arg_count:
             return err_wrong_args(name)
-        return command.handler(*tokens)
+        try:
+            return command.handler(*tokens)
+        except NotAnIntegerError:
+            return ERR_NOT_INTEGER
+        except OutOfMemoryError:
+            return ERR_OOM
 
     # ---- 명령어 처리 함수 ----
 
@@ -94,4 +103,20 @@ class CommandExecutor:
         return "\n".join(
             "{}. {}".format(number, format_string(key))
             for number, key in enumerate(keys, start=1)
+        )
+
+    def _config(self, action, option, value):
+        if action.upper() != "SET" or option.lower() != "maxmemory":
+            return err_unknown_command("CONFIG {} {}".format(action, option))
+        limit = parse_int(value)
+        if limit < 0:
+            return ERR_NOT_INTEGER
+        self._store.set_maxmemory(limit)
+        return "OK"
+
+    def _info(self, section):
+        if section.lower() != "memory":
+            return err_unknown_command("INFO {}".format(section))
+        return "used_memory:{}\nmaxmemory:{}\nevicted_keys:{}".format(
+            *self._store.memory_info()
         )

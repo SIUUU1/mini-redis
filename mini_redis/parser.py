@@ -1,6 +1,12 @@
-"""입력 한 줄을 토큰으로 나눈다."""
+"""입력 한 줄을 토큰으로 나누고 정수를 해석한다."""
 
 from .structures.dynamic_array import DynamicArray
+
+INT64_MAX = 2 ** 63 - 1
+
+
+class NotAnIntegerError(Exception):
+    """정수로 해석할 수 없거나 64비트 범위를 벗어날 때 발생한다."""
 
 
 class UnbalancedQuotesError(Exception):
@@ -45,3 +51,17 @@ def _read_quoted(line, i):
         token += char
         i += 1
     raise UnbalancedQuotesError()
+
+
+def parse_int(text):
+    """64비트 범위의 10진 정수를 해석한다. 아니면 NotAnIntegerError.
+
+    int()만 쓰면 "1_000"이나 " 5"도 통과하므로 숫자 여부를 먼저 검사한다.
+    """
+    digits = text[1:] if text.startswith("-") else text
+    if not (digits.isascii() and digits.isdigit()) or len(digits) > 19:
+        raise NotAnIntegerError(text)
+    number = int(text)
+    if not -INT64_MAX - 1 <= number <= INT64_MAX:
+        raise NotAnIntegerError(text)
+    return number
