@@ -8,6 +8,7 @@ from .structures.hash_map import HashMap
 ERR_NOT_INTEGER = "(error) ERR value is not an integer or out of range"
 ERR_OOM = "(error) OOM command not allowed when used_memory > 'maxmemory'"
 ERR_QUOTES = "(error) ERR Protocol error: unbalanced quotes in request"
+ERR_PATTERN = "(error) ERR pattern matching is not supported, use KEYS or KEYS *"
 
 
 def err_unknown_command(name):
@@ -28,13 +29,17 @@ def format_string(text):
 
 
 class Command:
-    """명령어 하나의 처리 함수와 필요한 인자 개수."""
+    """명령어 하나의 처리 함수와 허용하는 인자 개수 범위.
 
-    __slots__ = ("handler", "arg_count")
+    max_args를 생략하면 인자 개수가 min_args로 고정된다.
+    """
 
-    def __init__(self, handler, arg_count):
+    __slots__ = ("handler", "min_args", "max_args")
+
+    def __init__(self, handler, min_args, max_args=None):
         self.handler = handler
-        self.arg_count = arg_count
+        self.min_args = min_args
+        self.max_args = min_args if max_args is None else max_args
 
 
 class CommandExecutor:
@@ -54,7 +59,7 @@ class CommandExecutor:
         self._commands.put("DEL", Command(self._del, 1))
         self._commands.put("EXISTS", Command(self._exists, 1))
         self._commands.put("DBSIZE", Command(self._dbsize, 0))
-        self._commands.put("KEYS", Command(self._keys, 0))
+        self._commands.put("KEYS", Command(self._keys, 0, 1))  # KEYS 또는 KEYS *
         self._commands.put("CONFIG", Command(self._config, 3))
         self._commands.put("INFO", Command(self._info, 1))
         self._commands.put("EXPIRE", Command(self._expire, 2))
@@ -75,7 +80,7 @@ class CommandExecutor:
         command = self._commands.get(name.upper())
         if command is None:
             return err_unknown_command(name)
-        if len(tokens) != command.arg_count:
+        if not command.min_args <= len(tokens) <= command.max_args:
             return err_wrong_args(name)
         try:
             return command.handler(*tokens)
@@ -113,7 +118,10 @@ class CommandExecutor:
     def _dbsize(self):
         return format_integer(self._store.dbsize())
 
-    def _keys(self):
+    def _keys(self, pattern="*"):
+        # 패턴 매칭은 과제 범위 밖이다. Redis에서 습관처럼 쓰는 KEYS *만 받는다.
+        if pattern != "*":
+            return ERR_PATTERN
         keys = self._store.keys()
         if len(keys) == 0:
             return "(empty array)"

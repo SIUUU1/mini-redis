@@ -2,7 +2,13 @@
 
 import unittest
 
-from mini_redis.commands import ERR_NOT_INTEGER, ERR_OOM, ERR_QUOTES, CommandExecutor
+from mini_redis.commands import (
+    ERR_NOT_INTEGER,
+    ERR_OOM,
+    ERR_PATTERN,
+    ERR_QUOTES,
+    CommandExecutor,
+)
 from mini_redis.store import Store
 
 
@@ -39,8 +45,16 @@ class StringCommandTest(CommandTestCase):
 
     def test_keys(self):
         self.check("KEYS", "(empty array)")
+        self.check("KEYS *", "(empty array)")
         self.check("SET user:2 Bob", "OK")
         self.check("KEYS", '1. "user:2"')
+        self.check("KEYS *", '1. "user:2"')
+        self.check('KEYS "*"', '1. "user:2"')
+
+    def test_keys_rejects_other_patterns(self):
+        self.check("SET user:2 Bob", "OK")
+        for pattern in ("user:*", "*2", "?", "user:2"):
+            self.check("KEYS " + pattern, ERR_PATTERN)
 
     def test_values(self):
         self.check('SET msg "hello world"', "OK")
@@ -191,7 +205,7 @@ class ErrorTest(CommandTestCase):
         self.check("HELLO", "(error) ERR unknown command 'HELLO'")
 
     def test_wrong_number_of_arguments(self):
-        for line in ("GET", "SET a", "SET a b c", "DEL", "EXISTS", "DBSIZE x", "KEYS *",
+        for line in ("GET", "SET a", "SET a b c", "DEL", "EXISTS", "DBSIZE x", "KEYS * x",
                      "CONFIG SET maxmemory", "INFO", "EXPIRE a", "TTL"):
             name = line.split()[0]
             self.check(line, "(error) ERR wrong number of arguments for '{}' command".format(name))

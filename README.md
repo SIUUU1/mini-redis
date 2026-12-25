@@ -10,7 +10,7 @@ Redis의 String 명령어, LRU 자동 제거, TTL 만료를 지원합니다.
 
 ```bash
 python3 main.py              # 실행 (종료: exit, quit, Ctrl+C, Ctrl+D)
-python3 -m unittest          # 테스트 47개 실행
+python3 -m unittest          # 테스트 48개 실행
 ```
 
 ## 폴더 구조
@@ -44,7 +44,7 @@ mini-redis/
 | `DEL key` | 삭제 | `(integer) 1` / `0` |
 | `EXISTS key` | 존재 여부 | `(integer) 1` / `0` |
 | `DBSIZE` | 전체 키 개수 | `(integer) N` |
-| `KEYS` | 전체 키 목록 (순서 없음) | `1. "key"` ... / `(empty array)` |
+| `KEYS`, `KEYS *` | 전체 키 목록 (순서 없음). 다른 패턴은 지원하지 않음 | `1. "key"` ... / `(empty array)` |
 | `CONFIG SET maxmemory bytes` | 최대 메모리 설정. 0은 무제한 | `OK` |
 | `INFO memory` | 메모리 사용량, 제한, 제거된 키 수 | 3줄 |
 | `EXPIRE key seconds` | 만료 시간 설정. 0 이하면 즉시 삭제 | `(integer) 1` / `0` |
@@ -198,6 +198,7 @@ n은 전체 키 개수, m은 TTL이 있는 키 개수입니다.
 - **`EXISTS`와 `TTL`**: LRU 순서를 바꾸지 않습니다. 과제 문서가 LRU 갱신 대상으로 `SET`과 `GET`만 지정합니다.
 - **만료된 키**: `evicted_keys`에 세지 않습니다. 이 값은 메모리 부족으로 제거된 키만 뜻합니다.
 - **파이썬 `list`**: `[None] * n`으로 만든 고정 길이 배열로만 사용합니다. 길이가 변하는 곳에는 직접 만든 `DynamicArray`를 씁니다.
+- **`KEYS *`**: 패턴 매칭은 과제 범위 밖이지만, Redis에서 습관처럼 입력하는 `KEYS *`는 `KEYS`와 똑같이 처리합니다. `KEYS user:*`처럼 다른 패턴을 주면 결과가 틀리지 않도록 에러를 냅니다.
 
 ## 보너스 과제
 
