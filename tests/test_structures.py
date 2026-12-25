@@ -1,10 +1,12 @@
 """자료구조 단위 테스트."""
 
+import random
 import unittest
 
 from mini_redis.structures.doubly_linked_list import DoublyLinkedList
 from mini_redis.structures.dynamic_array import DynamicArray
 from mini_redis.structures.hash_map import HashMap, hash_string
+from mini_redis.structures.min_heap import MinHeap
 
 
 class DoublyLinkedListTest(unittest.TestCase):
@@ -98,6 +100,45 @@ class HashMapTest(unittest.TestCase):
 
     def test_hash_depends_on_order(self):
         self.assertNotEqual(hash_string("ab"), hash_string("ba"))
+
+
+class MinHeapTest(unittest.TestCase):
+    def setUp(self):
+        self.heap = MinHeap()
+
+    def test_pop_in_ascending_order(self):
+        values = [5, 3, 8, 1, 9, 2, 3]
+        for value in values:
+            self.heap.push(value)
+        self.assertEqual(self.heap.peek(), 1)
+        self.assertEqual([self.heap.pop() for _ in values], sorted(values))
+        self.assertIsNone(self.heap.pop())
+        self.assertIsNone(self.heap.peek())
+
+    def test_earliest_expiration_comes_first(self):
+        self.heap.push((30.0, "a"))
+        self.heap.push((10.0, "b"))
+        self.heap.push((20.0, "c"))
+        self.assertEqual(self.heap.peek(), (10.0, "b"))
+        self.assertEqual(self.heap.size(), 3)
+
+    def test_remove_any_node(self):
+        generator = random.Random(0)
+        for _ in range(200):
+            values = [generator.randrange(50) for _ in range(20)]
+            heap = MinHeap()
+            nodes = [heap.push(value) for value in values]
+            for index in generator.sample(range(20), 8):
+                self.assertEqual(heap.remove_node(nodes[index]), values[index])
+                values[index] = None
+            expected = sorted(value for value in values if value is not None)
+            self.assertEqual([heap.pop() for _ in expected], expected)
+
+    def test_removing_twice_is_rejected(self):
+        node = self.heap.push(1)
+        self.heap.remove_node(node)
+        with self.assertRaises(ValueError):
+            self.heap.remove_node(node)
 
 
 class DynamicArrayTest(unittest.TestCase):
