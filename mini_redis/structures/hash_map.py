@@ -34,6 +34,12 @@ class HashMap:
 
     버킷 배열의 각 칸에 이중 연결 리스트를 두고, 같은 칸에 배정된 키들을
     그 리스트에 이어 붙인다(체이닝). 평균 O(1), 최악 O(n).
+
+    체인은 LRU 목록과 같은 DoublyLinkedList 클래스를 재사용한다. 키 하나의
+    노드는 put에서 한 번만 만들고, 키가 삭제될 때까지 같은 객체를 쓴다.
+    - 덮어쓰기: 노드를 그대로 두고 값만 바꾼다.
+    - 삭제: 탐색에서 찾은 노드를 그대로 remove_node에 넘겨 O(1)에 떼어 낸다.
+    - 재해싱: 노드를 새로 만들지 않고 새 버킷의 체인에 다시 연결한다(_grow).
     """
 
     INITIAL_CAPACITY = 8
@@ -48,14 +54,14 @@ class HashMap:
         hash_value = hash_string(key)
         node = self._find_node(key, hash_value)
         if node is not None:
-            node.data.value = value
+            node.data.value = value  # 노드를 새로 만들지 않고 값만 바꾼다
             return
         self._add_to_bucket(_Pair(key, value, hash_value))
         self._size += 1
         # 로드 팩터(size / capacity)가 0.75를 넘으면 2배로 확장한다.
         # 부동소수점 오차가 없도록 정수 곱셈으로 비교한다.
         if self._size * 4 > self._capacity * 3:
-            self._resize(self._capacity * 2)
+            self._grow()
 
     def get(self, key, default=None):
         """키의 값을 반환한다. 없으면 default."""
@@ -68,6 +74,8 @@ class HashMap:
         node = self._find_node(key, hash_value)
         if node is None:
             return False
+        # 탐색에서 찾은 노드를 그대로 넘기므로 다시 찾지 않고 O(1)에 떼어 낸다.
+        # 비게 된 체인 리스트는 지우지 않고 남겨 두었다가 다음 put에 재사용한다.
         self._buckets[hash_value % self._capacity].remove_node(node)
         self._size -= 1
         return True
@@ -105,21 +113,43 @@ class HashMap:
         return None
 
     def _add_to_bucket(self, pair):
-        """쌍을 해당 버킷 체인에 추가한다. 버킷은 처음 쓰일 때 만든다."""
-        index = pair.hash % self._capacity
-        if self._buckets[index] is None:
-            self._buckets[index] = DoublyLinkedList()
-        self._buckets[index].insert_back(pair)
+        """쌍을 해당 버킷 체인의 맨 뒤에 추가한다."""
+        self._chain_at(pair.hash % self._capacity).insert_back(pair)
 
-    def _resize(self, new_capacity):
-        """버킷 배열을 새로 만들고 모든 쌍을 다시 배치한다(재해싱).
+    def _chain_at(self, index):
+        """index번 버킷의 체인을 반환한다. 처음 쓰이는 버킷이면 리스트를 만든다."""
+        chain = self._buckets[index]
+        if chain is None:
+            chain = DoublyLinkedList()
+            self._buckets[index] = chain
+        return chain
 
-        인덱스가 hash % capacity라서 버킷 수가 바뀌면 위치도 바뀐다.
+    def _grow(self):
+        """버킷 수를 2배로 늘리고 키를 다시 배치한다(재해싱).
+
+        인덱스가 hash % capacity라서 버킷 수가 바뀌면 위치도 바뀐다. 다만 버킷 수가
+        c에서 2c가 되면 hash % 2c는 hash % c이거나 거기에 c를 더한 값이다.
+        그래서 옛 i번 버킷의 키는 새 배열의 i번 또는 i + c번으로만 간다.
+
+        이 성질을 이용해 기존 노드와 리스트를 그대로 재사용한다.
+        - i + c번으로 가야 하는 노드만 떼어 그 버킷의 체인에 다시 연결한다.
+          새 노드를 만들지 않고, 해시값은 _Pair에 저장된 값을 써서 다시 계산하지 않는다.
+        - i번에 남는 노드가 있으면 옛 체인 리스트를 새 i번 버킷으로 그대로 쓴다.
+        - 비어 버린 리스트(모두 옮겨 갔거나 삭제로 비었던 리스트)는 버린다.
+          빈 리스트도 보초 노드 2개만큼 메모리를 차지하기 때문이다.
         """
+        old_capacity = self._capacity
         old_buckets = self._buckets
-        self._capacity = new_capacity
-        self._buckets = [None] * new_capacity
-        for bucket in old_buckets:
-            if bucket is not None:
-                for pair in bucket:
-                    self._add_to_bucket(pair)
+        self._capacity = old_capacity * 2
+        self._buckets = [None] * self._capacity
+        for index in range(old_capacity):
+            chain = old_buckets[index]
+            if chain is None or len(chain) == 0:
+                continue
+            high = index + old_capacity
+            for node in chain.nodes():
+                if node.data.hash % self._capacity == high:
+                    chain.remove_node(node)
+                    self._chain_at(high).insert_node_back(node)
+            if len(chain) > 0:
+                self._buckets[index] = chain

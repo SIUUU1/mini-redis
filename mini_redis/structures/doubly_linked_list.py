@@ -1,7 +1,7 @@
 """이중 연결 리스트.
 
 이 프로젝트에서 세 가지 용도로 재사용한다.
-- 해시맵의 충돌 체인
+- 해시맵의 충돌 체인 (재해싱 때 노드를 새로 만들지 않고 옮겨 붙인다)
 - LRU 사용 순서 목록 (앞 = 최근 사용, 뒤 = 가장 오래 사용하지 않음)
 - Pub/Sub 구독자의 메시지 큐
 """
@@ -46,6 +46,17 @@ class DoublyLinkedList:
         self._link_after(self._tail.prev, node)
         return node
 
+    def insert_node_back(self, node):
+        """리스트에서 떨어진 노드를 새로 만들지 않고 맨 뒤에 다시 연결한다.
+
+        다른 리스트에서 remove_node로 떼어 낸 노드를 옮겨 붙일 때 쓴다.
+        해시맵의 재해싱이 이 방법으로 노드를 재사용한다.
+        """
+        if node.prev is not None or node.next is not None:
+            raise ValueError("이미 리스트에 연결되어 있는 노드입니다")
+        self._link_after(self._tail.prev, node)
+        return node
+
     def remove_front(self):
         """맨 앞 노드를 제거하고 데이터를 반환한다. 비어 있으면 None."""
         if self._size == 0:
@@ -76,11 +87,16 @@ class DoublyLinkedList:
         return self._tail.prev.data
 
     def nodes(self):
-        """앞에서 뒤로 노드를 순회한다."""
+        """앞에서 뒤로 노드를 순회한다.
+
+        다음 노드를 미리 기억해 두므로, 순회 중에 지금 노드를 remove_node로
+        떼어 내도 순회가 끊기지 않는다. 해시맵의 재해싱이 이 성질을 쓴다.
+        """
         node = self._head.next
         while node is not self._tail:
+            next_node = node.next
             yield node
-            node = node.next
+            node = next_node
 
     def __iter__(self):
         """앞에서 뒤로 데이터를 순회한다."""

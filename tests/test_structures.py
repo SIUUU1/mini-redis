@@ -53,6 +53,24 @@ class DoublyLinkedListTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.items.remove_node(node)
 
+    def test_insert_node_back_reuses_detached_node(self):
+        other = DoublyLinkedList()
+        node = self.items.insert_back("A")
+        self.items.remove_node(node)
+        self.assertIs(other.insert_node_back(node), node)  # 같은 노드 객체를 옮겨 붙인다
+        self.assertEqual(list(other), ["A"])
+        self.assertEqual(len(self.items), 0)
+        with self.assertRaises(ValueError):  # 연결된 노드는 먼저 떼어 내야 한다
+            self.items.insert_node_back(node)
+
+    def test_current_node_can_be_removed_while_iterating(self):
+        for value in "ABCDE":
+            self.items.insert_back(value)
+        for node in self.items.nodes():
+            if node.data in ("B", "D"):
+                self.items.remove_node(node)
+        self.assertEqual(list(self.items), ["A", "C", "E"])
+
 
 class HashMapTest(unittest.TestCase):
     def setUp(self):
@@ -76,6 +94,27 @@ class HashMapTest(unittest.TestCase):
         self.assertEqual(self.map.capacity(), 16)
         for i in range(7):  # 재해싱 이후에도 모두 조회된다
             self.assertEqual(self.map.get("key{}".format(i)), i)
+
+    def test_resize_reuses_nodes_and_chains(self):
+        # 내부 구조를 직접 확인한다: 확장 전의 노드와 체인 리스트 객체를 기억해 둔다.
+        keys = ["key{}".format(i) for i in range(6)]
+        for key in keys:
+            self.map.put(key, key)
+        nodes = [self.map._find_node(key, hash_string(key)) for key in keys]
+        chains = [self.map._buckets[i] for i in range(8)]
+        self.map.put("key6", "key6")  # 7 / 8 > 0.75 이므로 16칸으로 확장
+        self.assertEqual(self.map.capacity(), 16)
+        for key, node in zip(keys, nodes):  # 노드를 새로 만들지 않았다
+            self.assertIs(self.map._find_node(key, hash_string(key)), node)
+        reused = 0
+        for i in range(8):  # 옛 i번 체인에 남은 키가 있으면 그 리스트를 새 i번 버킷으로 쓴다
+            if chains[i] is not None and self.map._buckets[i] is not None:
+                self.assertIs(self.map._buckets[i], chains[i])
+                reused += 1
+        self.assertGreater(reused, 0)
+        lengths = [len(chain) for chain in self.map._buckets if chain is not None]
+        self.assertNotIn(0, lengths)  # 비어 버린 리스트는 남기지 않는다
+        self.assertEqual(sum(lengths), 7)
 
     def test_colliding_keys_share_a_bucket(self):
         # 8로 나눈 나머지가 같은 키 4개를 골라 한 버킷에 몰아넣는다.
