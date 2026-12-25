@@ -3,6 +3,7 @@
 import random
 import unittest
 
+from mini_redis.structures.binary_search_tree import BinarySearchTree
 from mini_redis.structures.binary_tree import BinaryTree
 from mini_redis.structures.doubly_linked_list import DoublyLinkedList
 from mini_redis.structures.dynamic_array import DynamicArray
@@ -186,6 +187,35 @@ class BinaryTreeTest(unittest.TestCase):
         self.assertEqual(list(tree.inorder()), [])
         self.assertEqual(list(tree.postorder()), [])
         self.assertEqual(list(tree.level_order()), [])
+
+
+class BinarySearchTreeTest(unittest.TestCase):
+    def test_inorder_is_sorted_and_duplicates_are_ignored(self):
+        tree = BinarySearchTree()
+        for value in [50, 30, 70, 20, 40, 60, 80]:
+            self.assertTrue(tree.insert(value))
+        self.assertFalse(tree.insert(50))
+        self.assertTrue(tree.contains(60))
+        self.assertFalse(tree.contains(65))
+        self.assertEqual(list(tree.inorder()), [20, 30, 40, 50, 60, 70, 80])
+
+    def test_delete_leaf_one_child_two_children_and_root(self):
+        tree = BinarySearchTree()
+        for value in [50, 30, 70, 20, 40, 60, 80, 65]:
+            tree.insert(value)
+        remaining = [20, 30, 40, 50, 60, 65, 70, 80]
+        for value in [20, 60, 70, 50]:  # 리프, 자식 1개, 자식 2개, 루트
+            self.assertTrue(tree.delete(value))
+            remaining.remove(value)
+            self.assertEqual(list(tree.inorder()), remaining)
+        self.assertFalse(tree.delete(999))
+
+    def test_skewed_tree_does_not_hit_recursion_limit(self):
+        tree = BinarySearchTree()
+        for value in range(1500):
+            tree.insert(value)
+        self.assertEqual(list(tree.inorder()), list(range(1500)))
+        self.assertEqual(len(tree.postorder()), 1500)
 
 
 if __name__ == "__main__":
