@@ -1,6 +1,7 @@
 """명령어를 실행하고 결과를 Redis 스타일 문자열로 만든다."""
 
 from .parser import NotAnIntegerError, UnbalancedQuotesError, parse_int, tokenize
+from .pubsub import PubSub, Subscriber
 from .store import OutOfMemoryError, Store
 from .structures.hash_map import HashMap
 
@@ -44,6 +45,8 @@ class CommandExecutor:
 
     def __init__(self, store=None):
         self._store = Store() if store is None else store
+        self._pubsub = PubSub()
+        self._subscriber = Subscriber()  # 이 CLI 세션
 
         self._commands = HashMap()
         self._commands.put("SET", Command(self._set, 2))
@@ -56,6 +59,8 @@ class CommandExecutor:
         self._commands.put("INFO", Command(self._info, 1))
         self._commands.put("EXPIRE", Command(self._expire, 2))
         self._commands.put("TTL", Command(self._ttl, 1))
+        self._commands.put("SUBSCRIBE", Command(self._subscribe, 1))
+        self._commands.put("PUBLISH", Command(self._publish, 2))
 
     def execute(self, line):
         """한 줄을 실행한다. 빈 줄이면 빈 문자열을 반환한다."""
@@ -78,6 +83,16 @@ class CommandExecutor:
             return ERR_NOT_INTEGER
         except OutOfMemoryError:
             return ERR_OOM
+
+    def next_message(self):
+        """이 세션이 받은 Pub/Sub 메시지를 하나 꺼내 출력 형식으로 반환한다."""
+        received = self._subscriber.next_message()
+        if received is None:
+            return None
+        channel, message = received
+        return "1. {}\n2. {}\n3. {}".format(
+            format_string("message"), format_string(channel), format_string(message)
+        )
 
     # ---- 명령어 처리 함수 ----
 
@@ -128,3 +143,12 @@ class CommandExecutor:
 
     def _ttl(self, key):
         return format_integer(self._store.ttl(key))
+
+    def _subscribe(self, channel):
+        count = self._pubsub.subscribe(self._subscriber, channel)
+        return "1. {}\n2. {}\n3. {}".format(
+            format_string("subscribe"), format_string(channel), format_integer(count)
+        )
+
+    def _publish(self, channel, message):
+        return format_integer(self._pubsub.publish(channel, message))

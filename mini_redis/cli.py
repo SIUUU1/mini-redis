@@ -33,3 +33,8 @@ def run():
         if line == "" or line.startswith("#"):  # 빈 줄과 주석은 건너뛴다.
             continue
         print(executor.execute(line))
+
+        message = executor.next_message()
+        while message is not None:
+            print(message)
+            message = executor.next_message()

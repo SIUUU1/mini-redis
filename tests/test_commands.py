@@ -209,5 +209,20 @@ class ErrorTest(CommandTestCase):
         self.check("EXISTS a", "(integer) 0")
 
 
+class PubSubTest(CommandTestCase):
+    def test_publish_without_subscriber(self):
+        self.check("PUBLISH news hi", "(integer) 0")
+        self.assertIsNone(self.executor.next_message())
+
+    def test_messages_arrive_in_order_and_once(self):
+        self.check("SUBSCRIBE news", '1. "subscribe"\n2. "news"\n3. (integer) 1')
+        self.check("SUBSCRIBE news", '1. "subscribe"\n2. "news"\n3. (integer) 1')
+        self.check("PUBLISH news first", "(integer) 1")
+        self.check("PUBLISH news second", "(integer) 1")
+        self.assertEqual(self.executor.next_message(), '1. "message"\n2. "news"\n3. "first"')
+        self.assertEqual(self.executor.next_message(), '1. "message"\n2. "news"\n3. "second"')
+        self.assertIsNone(self.executor.next_message())
+
+
 if __name__ == "__main__":
     unittest.main()
